@@ -28,7 +28,33 @@ function createSmtpTransporter(portOverride = null) {
 }
 
 async function sendMailWithFallback(mailOptions) {
-  // Optional HTTPS Email API (works even when cloud hosts block SMTP ports 465/587)
+  // 1. Brevo HTTPS Email API (works on Render free tier over port 443, no custom domain needed)
+  const brevoKey = (process.env.BREVO_API_KEY || '').trim();
+  if (brevoKey) {
+    const senderEmail = (process.env.SMTP_USER || '').trim() || 'pankajpan9561@gmail.com';
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': brevoKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({
+        sender: { name: 'Paan Parlour Support', email: senderEmail },
+        to: [{ email: mailOptions.to }],
+        subject: mailOptions.subject,
+        htmlContent: mailOptions.html,
+        textContent: mailOptions.text
+      })
+    });
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(`Brevo API error (${res.status}): ${errBody}`);
+    }
+    return await res.json();
+  }
+
+  // 2. Resend HTTPS Email API (works on Render free tier over port 443)
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
   if (resendKey) {
     const res = await fetch('https://api.resend.com/emails', {
