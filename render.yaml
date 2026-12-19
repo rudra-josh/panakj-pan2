@@ -37,7 +37,7 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_URL
-        value: https://panakj-pan-1.onrender.com
+        value: https://panakj-pan2-1.onrender.com
     routes:
       - type: rewrite
         source: /*

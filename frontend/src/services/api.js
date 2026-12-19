@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const PRODUCTION_API_URL = '/api';
+const PRODUCTION_API_URL = 'https://panakj-pan2-1.onrender.com/api';
 const LOCAL_API_URL = 'http://localhost:5000/api';
 
 /**
