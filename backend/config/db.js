@@ -24,33 +24,6 @@ const memStore = {
       phone: '9998887770',
       role: 'admin',
       created_at: new Date()
-    },
-    {
-      id: 2,
-      name: 'Pankajbhai Joshi (Seller)',
-      email: 'seller@paanparlour.com',
-      password: '',
-      phone: '9824884683',
-      role: 'seller',
-      created_at: new Date()
-    },
-    {
-      id: 3,
-      name: 'Raju Botad (Delivery)',
-      email: 'delivery@paanparlour.com',
-      password: '',
-      phone: '9904266899',
-      role: 'delivery',
-      created_at: new Date()
-    },
-    {
-      id: 4,
-      name: 'Vikram Rider (Delivery)',
-      email: 'delivery2@paanparlour.com',
-      password: '',
-      phone: '9904266800',
-      role: 'delivery',
-      created_at: new Date()
     }
   ],
   categories: [
@@ -59,27 +32,17 @@ const memStore = {
     { id: 3, name: 'Snacks', created_at: new Date() },
     { id: 4, name: 'Beverages', created_at: new Date() }
   ],
-  products: [
-    { id: 1, category_id: 1, seller_id: null, category_name: 'Paan', name: 'Sweet Paan', description: 'Classic refreshingly sweet betel leaf paan', price: 40.00, stock: 50, image_url: '/images/meetha_paan.png', is_available: 1 },
-    { id: 2, category_id: 1, seller_id: null, category_name: 'Paan', name: 'Chocolate Paan', description: 'Rich Belgian chocolate coated paan', price: 60.00, stock: 40, image_url: '/images/chocolate_paan.png', is_available: 1 },
-    { id: 3, category_id: 1, seller_id: null, category_name: 'Paan', name: 'Silver Royal Paan', description: 'Premium silver leaf varq wrapped betel leaf', price: 90.00, stock: 25, image_url: '/images/fire_paan.png', is_available: 1 },
-    { id: 4, category_id: 2, seller_id: null, category_name: 'Cold Drinks', name: 'Thandai Special', description: 'Chilled dry fruit almond thandai', price: 70.00, stock: 30, image_url: '/images/hero_banner.png', is_available: 1 },
-    { id: 5, category_id: 2, seller_id: null, category_name: 'Cold Drinks', name: 'Masala Soda', description: 'Tangy carbonated digestive soda drink', price: 30.00, stock: 60, image_url: '/images/meetha_paan.png', is_available: 1 },
-    { id: 6, category_id: 4, seller_id: null, category_name: 'Beverages', name: 'Mango Lassi', description: 'Fresh sweet Alphonso mango yogurt lassi', price: 60.00, stock: 35, image_url: '/images/chocolate_paan.png', is_available: 1 }
-  ],
+  products: [],
   carts: [],
   cart_items: [],
   addresses: [],
   orders: [],
   order_items: [],
-  nextId: { users: 5, categories: 5, products: 7, carts: 1, cart_items: 1, addresses: 1, orders: 1, order_items: 1 }
+  nextId: { users: 2, categories: 5, products: 1, carts: 1, cart_items: 1, addresses: 1, orders: 1, order_items: 1 }
 };
 
 const DEFAULT_PASSWORDS = {
-  'rudra': 'rudra@3011',
-  'seller@paanparlour.com': 'seller123',
-  'delivery@paanparlour.com': 'delivery123',
-  'delivery2@paanparlour.com': 'delivery123'
+  'rudra': 'rudra@3011'
 };
 
 const memReadyPromise = (async () => {
@@ -544,14 +507,23 @@ async function ensureSchemaAndSeed() {
     await realPool.query(
       "UPDATE users SET role='customer' WHERE role='admin' AND LOWER(email) != 'rudra'"
     );
-    try {
-      await realPool.query("DELETE FROM users WHERE LOWER(email) = 'admin@paanparlour.com'");
-    } catch (_) {
-      const scrambled = await bcrypt.hash(`disabled_${Date.now()}`, 10);
-      await realPool.query(
-        "UPDATE users SET role='customer', password=? WHERE LOWER(email) = 'admin@paanparlour.com'",
-        [scrambled]
-      );
+    // Remove any seeded demo staff/admin accounts so only 'rudra' (admin) exists by default
+    const demoEmails = [
+      'admin@paanparlour.com',
+      'seller@paanparlour.com',
+      'delivery@paanparlour.com',
+      'delivery2@paanparlour.com'
+    ];
+    for (const demoEmail of demoEmails) {
+      try {
+        await realPool.query('DELETE FROM users WHERE LOWER(email) = ?', [demoEmail]);
+      } catch (_) {
+        const scrambled = await bcrypt.hash(`disabled_${Date.now()}`, 10);
+        await realPool.query(
+          "UPDATE users SET role='customer', password=?, staff_password=NULL WHERE LOWER(email) = ?",
+          [scrambled, demoEmail]
+        );
+      }
     }
 
     const adminHash = await bcrypt.hash('rudra@3011', 10);
@@ -568,24 +540,7 @@ async function ensureSchemaAndSeed() {
       );
     }
 
-    const defaultAccounts = [
-      { name: 'Pankajbhai Joshi (Seller)', email: 'seller@paanparlour.com', phone: '9824884683', role: 'seller', pass: 'seller123' },
-      { name: 'Raju Botad (Delivery)', email: 'delivery@paanparlour.com', phone: '9904266899', role: 'delivery', pass: 'delivery123' },
-      { name: 'Vikram Rider (Delivery)', email: 'delivery2@paanparlour.com', phone: '9904266800', role: 'delivery', pass: 'delivery123' }
-    ];
-
-    for (const acc of defaultAccounts) {
-      const [existing] = await realPool.query('SELECT id, staff_password FROM users WHERE email=?', [acc.email]);
-      if (!existing.length) {
-        const hash = await bcrypt.hash(acc.pass, 10);
-        await realPool.query(
-          'INSERT INTO users (name, email, password, phone, role, staff_password) VALUES (?,?,?,?,?,?)',
-          [acc.name, acc.email, hash, acc.phone, acc.role, acc.pass]
-        );
-      } else if (!existing[0].staff_password) {
-        await realPool.query('UPDATE users SET staff_password=? WHERE id=?', [acc.pass, existing[0].id]);
-      }
-    }
+    // No default seller/delivery/buyer accounts seeded — only Admin ('rudra') exists by default.
   } catch (err) {
     if (err.code === 'ECONNREFUSED' || err.code === 'ENOTFOUND' || err.code === 'ER_BAD_DB_ERROR' || err.code === 'ER_NO_SUCH_TABLE') {
       isMysqlOffline = true;

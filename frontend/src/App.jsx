@@ -1887,47 +1887,6 @@ function Cart({ fetchCart }) {
     if (fetchCart) fetchCart();
   }
 
-  async function addAllSampleItems() {
-    try {
-      let dbProds = [];
-      try {
-        const { data } = await api.get('/products');
-        if (Array.isArray(data)) dbProds = data;
-      } catch (e) { }
-
-      const allProds = dbProds.map((p) => ({
-        id: p.id,
-        name: p.name,
-        price: Number(p.price) || 50,
-        image_url: p.image_url || FALLBACK_PRODUCT_IMAGE
-      }));
-
-      const itemMap = new Map();
-      items.forEach((i) => {
-        const k = i.id || i.product_id || i.name;
-        if (k) itemMap.set(k, { ...i });
-      });
-
-      allProds.forEach((p) => {
-        const k = p.id || p.name;
-        if (itemMap.has(k)) {
-          const existing = itemMap.get(k);
-          existing.quantity = (existing.quantity || 1) + 1;
-        } else {
-          itemMap.set(k, { ...p, quantity: 1 });
-        }
-        if (localStorage.getItem('token') && p.id) {
-          api.post('/cart', { product_id: p.id, quantity: 1 }).catch(() => { });
-        }
-      });
-
-      const updated = Array.from(itemMap.values());
-      setItems(updated);
-      localStorage.setItem('guest_cart', JSON.stringify(updated));
-      if (fetchCart) fetchCart();
-    } catch (err) { }
-  }
-
   const rawTotal = items.reduce((s, i) => s + Number(i.price) * i.quantity, 0);
   const deliveryFee = rawTotal > 0 ? 30 : 0;
   const finalTotal = rawTotal + deliveryFee;
@@ -1940,14 +1899,6 @@ function Cart({ fetchCart }) {
           <p style={{ color: 'var(--text-muted)' }}>Review items before placing your delivery order</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="button button-outline-gold"
-            style={{ padding: '6px 14px', fontSize: '13px', background: 'rgba(229,193,88,0.15)', borderColor: 'var(--royal-gold)', color: 'var(--royal-gold)' }}
-            onClick={addAllSampleItems}
-          >
-            ⚡ Add All Menu Items to Cart
-          </button>
           {items.length > 0 && (
             <button
               type="button"
@@ -1973,14 +1924,6 @@ function Cart({ fetchCart }) {
           <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>Add some fresh Royal Paan items to get started!</p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <Link to="/products" className="button">Browse Menu Now</Link>
-            <button
-              type="button"
-              className="button button-outline-gold"
-              style={{ background: 'rgba(229,193,88,0.15)' }}
-              onClick={addAllSampleItems}
-            >
-              ⚡ Automatically Add All Menu Items to Cart
-            </button>
           </div>
         </div>
       ) : (
