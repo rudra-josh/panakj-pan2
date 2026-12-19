@@ -1,6 +1,8 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
+const fs = require('fs');
 const pool = require('./config/db');
 
 const app = express();
@@ -23,7 +25,9 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '5mb' }));
 
-app.get('/', (req, res) => res.json({ message: 'Paan Parlour API is running' }));
+const frontendDistPath = path.join(__dirname, '../frontend/dist');
+const hasFrontendBuild = fs.existsSync(path.join(frontendDistPath, 'index.html'));
+
 app.get('/api/health', (req, res) => res.json({ status: 'ok', message: 'Paan Parlour API is healthy' }));
 
 app.use('/api/auth', require('./routes/authRoutes'));
@@ -31,6 +35,16 @@ app.use('/api/products', require('./routes/productRoutes'));
 app.use('/api/cart', require('./routes/cartRoutes'));
 app.use('/api/orders', require('./routes/orderRoutes'));
 app.use('/api/firebase', require('./routes/firebaseRoutes'));
+
+if (hasFrontendBuild) {
+  app.use(express.static(frontendDistPath));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(frontendDistPath, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => res.json({ message: 'Paan Parlour API is running' }));
+}
 
 const { syncAllDataToFirebase } = require('./utils/syncToFirebase');
 

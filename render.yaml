@@ -19,7 +19,7 @@ services:
       - key: DB_NAME
         sync: false
       - key: CORS_ORIGINS
-        value: https://panakj-pan-1-2.onrender.com,https://panakj-pan-2.onrender.com,http://localhost:5173
+        value: https://panakj-pan2.onrender.com,https://panakj-pan-1-2.onrender.com,https://panakj-pan-2.onrender.com,http://localhost:5173
       - key: SMTP_HOST
         value: smtp.gmail.com
       - key: SMTP_PORT

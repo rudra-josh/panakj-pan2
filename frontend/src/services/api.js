@@ -1,18 +1,18 @@
 import axios from 'axios';
 
-const PRODUCTION_API_URL = 'https://panakj-pan-1.onrender.com/api';
+const PRODUCTION_API_URL = '/api';
 const LOCAL_API_URL = 'http://localhost:5000/api';
 
 /**
  * Resolves and normalizes the backend API base URL so that:
- * - Production builds never fall back to localhost.
+ * - Production builds use VITE_API_URL if set, or same-origin /api when served together.
  * - Trailing slashes or missing/duplicate /api suffixes are handled cleanly.
  */
 export function resolveApiBaseUrl() {
   const configured = (import.meta.env.VITE_API_URL || '').trim();
   const raw = configured || (import.meta.env.PROD ? PRODUCTION_API_URL : LOCAL_API_URL);
   const withoutTrailingSlash = raw.replace(/\/+$/, '');
-  if (withoutTrailingSlash.endsWith('/api')) {
+  if (withoutTrailingSlash === '/api' || withoutTrailingSlash.endsWith('/api')) {
     return withoutTrailingSlash;
   }
   return `${withoutTrailingSlash}/api`;
