@@ -908,6 +908,28 @@ function Auth({ mode }) {
   const [resetMsg, setResetMsg] = useState('');
   const [resetErr, setResetErr] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
+  const [lockedUntil, setLockedUntil] = useState(null);
+  const [lockSecondsLeft, setLockSecondsLeft] = useState(0);
+
+  useEffect(() => {
+    if (!lockedUntil) {
+      setLockSecondsLeft(0);
+      return;
+    }
+    const updateCountdown = () => {
+      const diff = Math.ceil((lockedUntil - Date.now()) / 1000);
+      if (diff <= 0) {
+        setLockedUntil(null);
+        setLockSecondsLeft(0);
+        setMessage('');
+      } else {
+        setLockSecondsLeft(diff);
+      }
+    };
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+    return () => clearInterval(timer);
+  }, [lockedUntil]);
 
   useEffect(() => {
     setMessage('');
@@ -1014,6 +1036,9 @@ function Auth({ mode }) {
       const defaultMsg = mode === 'login'
         ? 'Authentication failed. Please check credentials.'
         : 'Registration failed. Please check your OTP code or try again.';
+      if (err.response?.status === 429 && err.response?.data?.lockedUntil) {
+        setLockedUntil(err.response.data.lockedUntil);
+      }
       setMessage(err.response?.data?.message || err.message || defaultMsg);
     } finally {
       setLoading(false);
@@ -1171,8 +1196,12 @@ function Auth({ mode }) {
                   Forgot Password?
                 </button>
               </div>
-              <button className="button" style={{ width: '100%', marginTop: '4px' }} disabled={loading}>
-                {loading ? 'Please wait...' : 'Sign In'}
+              <button className="button" style={{ width: '100%', marginTop: '4px' }} disabled={loading || lockSecondsLeft > 0}>
+                {lockSecondsLeft > 0
+                  ? `Locked (${Math.floor(lockSecondsLeft / 60)}m ${lockSecondsLeft % 60}s)`
+                  : loading
+                    ? 'Please wait...'
+                    : 'Sign In'}
               </button>
             </>
           )}
