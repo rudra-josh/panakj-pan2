@@ -40,8 +40,8 @@ pool.ensureSchemaAndSeed().catch((err) => {
   console.warn('[STARTUP DB INIT WARNING]', err.message);
 });
 
-app.listen(PORT, () => {
-  console.log(`Paan Parlour API running on http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Paan Parlour API running on http://0.0.0.0:${PORT}`);
 
   // Trigger initial Firebase data sync 2 seconds after server start
   setTimeout(() => {
