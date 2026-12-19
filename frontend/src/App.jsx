@@ -3156,8 +3156,8 @@ function AdminDashboard({ user, onLogout }) {
             />
             <input
               className="input-field"
-              type="email"
-              placeholder="Staff Email"
+              type="text"
+              placeholder="Staff Login ID or Email"
               required
               value={newStaff.email}
               onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })}
@@ -3197,10 +3197,17 @@ function AdminDashboard({ user, onLogout }) {
             <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>No users found.</p>
           ) : (
             usersList.map((u) => (
-              <div key={u.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.06)', gap: '8px', flexWrap: 'wrap' }}>
+              <div key={u.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid rgba(20,107,58,0.14)', gap: '8px', flexWrap: 'wrap' }}>
                 <div>
-                  <strong style={{ fontSize: '14px' }}>{u.name}</strong>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{u.email}</div>
+                  <strong style={{ fontSize: '14px', color: 'var(--text-main)' }}>{u.name}</strong>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                    ID: <strong>{u.email}</strong>
+                  </div>
+                  {(u.role === 'seller' || u.role === 'delivery') && u.staff_password && (
+                    <div style={{ fontSize: '12px', color: '#8C6400', marginTop: '2px', background: 'rgba(212,175,55,0.15)', display: 'inline-block', padding: '2px 8px', borderRadius: '6px', border: '1px solid rgba(184,134,11,0.35)' }}>
+                      🔑 Password: <strong>{u.staff_password}</strong>
+                    </div>
+                  )}
                 </div>
                 {u.email?.toLowerCase() === 'rudra' ? (
                   <span style={{ fontSize: '12px', fontWeight: 'bold', color: 'var(--royal-gold)', padding: '6px 10px', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
@@ -3212,7 +3219,7 @@ function AdminDashboard({ user, onLogout }) {
                     onChange={(e) => handleRoleChange(u.id, e.target.value)}
                     style={{
                       background: 'var(--primary-emerald)',
-                      color: 'var(--royal-gold)',
+                      color: '#fff',
                       border: '1px solid var(--border-color)',
                       padding: '6px 10px',
                       borderRadius: '8px',

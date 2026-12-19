@@ -86,6 +86,9 @@ const memReadyPromise = (async () => {
   for (const u of memStore.users) {
     const raw = DEFAULT_PASSWORDS[u.email] || '123456';
     u.password = await bcrypt.hash(raw, 10);
+    if (u.role === 'seller' || u.role === 'delivery') {
+      u.staff_password = raw;
+    }
   }
 })();
 
@@ -135,7 +138,10 @@ function executeMemQuery(sql, params = []) {
   }
 
   if (/SELECT .* FROM users/i.test(cleanSql)) {
-    const safeUsers = memStore.users.map(({ password, reset_otp, reset_otp_expires, ...safe }) => safe);
+    const safeUsers = memStore.users.map(({ password, reset_otp, reset_otp_expires, staff_password, ...safe }) => ({
+      ...safe,
+      staff_password: (safe.role === 'seller' || safe.role === 'delivery') ? (staff_password || null) : null
+    }));
     return [safeUsers];
   }
 
@@ -151,8 +157,19 @@ function executeMemQuery(sql, params = []) {
 
   if (/INSERT INTO users/i.test(cleanSql)) {
     const id = memStore.nextId.users++;
-    const [name, email, password, phone, role] = [params[0], params[1], params[2], params[3], params[4] || 'customer'];
-    const newUser = { id, name, email, password, phone: phone || null, role: role || 'customer', created_at: new Date() };
+    const [name, email, password, phone, role, staff_password] = [
+      params[0], params[1], params[2], params[3], params[4] || 'customer', params[5] || null
+    ];
+    const newUser = {
+      id,
+      name,
+      email,
+      password,
+      phone: phone || null,
+      role: role || 'customer',
+      staff_password,
+      created_at: new Date()
+    };
     memStore.users.push(newUser);
     return [{ insertId: id, affectedRows: 1 }];
   }
@@ -498,6 +515,9 @@ async function ensureSchemaAndSeed() {
     if (!userColMap.reset_otp_expires) {
       await realPool.query('ALTER TABLE users ADD COLUMN reset_otp_expires DATETIME NULL');
     }
+    if (!userColMap.staff_password) {
+      await realPool.query('ALTER TABLE users ADD COLUMN staff_password VARCHAR(255) NULL');
+    }
 
     const [prodCols] = await realPool.query('SHOW COLUMNS FROM products');
     const prodColNames = new Set(prodCols.map((c) => c.Field));
@@ -555,13 +575,15 @@ async function ensureSchemaAndSeed() {
     ];
 
     for (const acc of defaultAccounts) {
-      const [existing] = await realPool.query('SELECT id FROM users WHERE email=?', [acc.email]);
+      const [existing] = await realPool.query('SELECT id, staff_password FROM users WHERE email=?', [acc.email]);
       if (!existing.length) {
         const hash = await bcrypt.hash(acc.pass, 10);
         await realPool.query(
-          'INSERT INTO users (name, email, password, phone, role) VALUES (?,?,?,?,?)',
-          [acc.name, acc.email, hash, acc.phone, acc.role]
+          'INSERT INTO users (name, email, password, phone, role, staff_password) VALUES (?,?,?,?,?,?)',
+          [acc.name, acc.email, hash, acc.phone, acc.role, acc.pass]
         );
+      } else if (!existing[0].staff_password) {
+        await realPool.query('UPDATE users SET staff_password=? WHERE id=?', [acc.pass, existing[0].id]);
       }
     }
   } catch (err) {

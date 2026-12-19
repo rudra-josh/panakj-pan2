@@ -216,7 +216,7 @@ async function me(req, res) {
 async function listUsers(req, res) {
   try {
     const [rows] = await pool.query(
-      'SELECT id, name, email, phone, role, created_at FROM users ORDER BY id DESC'
+      "SELECT id, name, email, phone, role, CASE WHEN role IN ('seller', 'delivery') THEN staff_password ELSE NULL END AS staff_password, created_at FROM users ORDER BY id DESC"
     );
     res.json(rows);
   } catch (err) {
@@ -249,9 +249,10 @@ async function createStaffUser(req, res) {
     }
 
     const hashed = await bcrypt.hash(password, 10);
+    const staffPass = (targetRole === 'seller' || targetRole === 'delivery') ? password : null;
     const [result] = await pool.query(
-      'INSERT INTO users (name,email,password,phone,role) VALUES (?,?,?,?,?)',
-      [name.trim(), cleanEmail, hashed, phone || null, targetRole]
+      'INSERT INTO users (name,email,password,phone,role,staff_password) VALUES (?,?,?,?,?,?)',
+      [name.trim(), cleanEmail, hashed, phone || null, targetRole, staffPass]
     );
 
     const user = { id: result.insertId, name: name.trim(), email: cleanEmail, phone: phone || null, role: targetRole };
