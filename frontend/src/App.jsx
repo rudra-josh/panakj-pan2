@@ -897,17 +897,6 @@ function Auth({ mode }) {
   const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
-  const [regStep, setRegStep] = useState(1);
-  const [regOtp, setRegOtp] = useState('');
-  const [regMsg, setRegMsg] = useState('');
-  const [showResetModal, setShowResetModal] = useState(false);
-  const [resetEmail, setResetEmail] = useState('');
-  const [resetOtp, setResetOtp] = useState('');
-  const [resetNewPassword, setResetNewPassword] = useState('');
-  const [resetStep, setResetStep] = useState(1);
-  const [resetMsg, setResetMsg] = useState('');
-  const [resetErr, setResetErr] = useState('');
-  const [resetLoading, setResetLoading] = useState(false);
   const [lockedUntil, setLockedUntil] = useState(null);
   const [lockSecondsLeft, setLockSecondsLeft] = useState(0);
 
@@ -933,98 +922,26 @@ function Auth({ mode }) {
 
   useEffect(() => {
     setMessage('');
-    setRegStep(1);
-    setRegOtp('');
-    setRegMsg('');
   }, [mode]);
-
-  async function handleSendRegisterOtp(e) {
-    if (e) e.preventDefault();
-    if (!form.name || !form.email || !form.password) {
-      setMessage('Name, email, and password are required.');
-      return;
-    }
-    if (form.password.length < 6) {
-      setMessage('Password must be at least 6 characters.');
-      return;
-    }
-    setLoading(true);
-    setMessage('');
-    setRegMsg('');
-    try {
-      const { data } = await api.post('/auth/send-register-otp', { email: form.email, name: form.name });
-      setRegStep(2);
-      setRegMsg(data.message || 'OTP verification code sent to your email address.');
-    } catch (err) {
-      const errMsg = err.response?.data?.message || err.message || 'Failed to send verification code. Please check your email.';
-      setMessage(errMsg);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleSendResetOtp(e) {
-    e.preventDefault();
-    if (!resetEmail || !resetEmail.includes('@')) {
-      setResetErr('Please enter a valid email address.');
-      return;
-    }
-    setResetLoading(true);
-    setResetErr('');
-    setResetMsg('');
-    try {
-      const { data } = await api.post('/auth/forgot-password', { email: resetEmail });
-      setResetMsg(data.message || 'OTP verification code sent to your email!');
-      setResetStep(2);
-    } catch (err) {
-      const errMsg = err.response?.data?.message || err.response?.data?.error || (err.response?.status === 404 ? 'No account registered with this email address.' : err.message || 'Failed to send OTP code.');
-      setResetErr(errMsg);
-    } finally {
-      setResetLoading(false);
-    }
-  }
-
-  async function handleVerifyResetOtp(e) {
-    e.preventDefault();
-    if (!resetOtp) {
-      setResetErr('Please enter the 6-digit OTP code.');
-      return;
-    }
-    if (!resetNewPassword || resetNewPassword.length < 6) {
-      setResetErr('New password must be at least 6 characters.');
-      return;
-    }
-    setResetLoading(true);
-    setResetErr('');
-    setResetMsg('');
-    try {
-      const { data } = await api.post('/auth/reset-password', {
-        email: resetEmail,
-        otp: resetOtp,
-        newPassword: resetNewPassword
-      });
-      alert(data.message || 'Password reset successfully! You can now log in.');
-      setShowResetModal(false);
-    } catch (err) {
-      const errMsg = err.response?.data?.message || err.response?.data?.error || (err.response?.status === 404 ? 'User not found. Please try again.' : err.message || 'Failed to reset password.');
-      setResetErr(errMsg);
-    } finally {
-      setResetLoading(false);
-    }
-  }
 
   async function submit(e) {
     e.preventDefault();
-    if (mode === 'register' && regStep === 1) {
-      return handleSendRegisterOtp(e);
+    if (mode === 'register') {
+      if (!form.name || !form.email || !form.password) {
+        setMessage('Name, email, and password are required.');
+        return;
+      }
+      if (form.password.length < 6) {
+        setMessage('Password must be at least 6 characters.');
+        return;
+      }
     }
 
     setLoading(true);
     setMessage('');
     try {
       const url = mode === 'login' ? '/auth/login' : '/auth/register';
-      const payload = mode === 'login' ? form : { ...form, otp: regOtp };
-      const { data } = await api.post(url, payload);
+      const { data } = await api.post(url, form);
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
       window.dispatchEvent(new Event('storage'));
@@ -1035,7 +952,7 @@ function Auth({ mode }) {
     } catch (err) {
       const defaultMsg = mode === 'login'
         ? 'Authentication failed. Please check credentials.'
-        : 'Registration failed. Please check your OTP code or try again.';
+        : 'Registration failed. Please check your details and try again.';
       if (err.response?.status === 429 && err.response?.data?.lockedUntil) {
         setLockedUntil(err.response.data.lockedUntil);
       }
@@ -1049,112 +966,55 @@ function Auth({ mode }) {
     <div style={{ maxWidth: '440px', margin: '40px auto' }}>
       <div className="card" style={{ position: 'relative' }}>
         <h2 className="form-title">
-          {mode === 'login' ? 'Welcome Back' : (regStep === 1 ? 'Create Royal Account' : 'Verify Your Email')}
+          {mode === 'login' ? 'Welcome Back' : 'Create Royal Account'}
         </h2>
         <p style={{ textAlign: 'center', color: 'var(--text-muted)', marginBottom: '20px', fontSize: '14px' }}>
           {mode === 'login'
             ? 'Log in to order your favorite paan and track orders.'
-            : (regStep === 1
-              ? 'Register to enjoy fast home delivery.'
-              : `We sent a 6-digit verification code to ${form.email}`)}
+            : 'Register to enjoy fast home delivery.'}
         </p>
-
-        {regMsg && (
-          <div style={{
-            background: 'rgba(5, 150, 105, 0.12)',
-            border: '1px solid rgba(5, 150, 105, 0.3)',
-            color: '#047857',
-            padding: '12px 14px',
-            borderRadius: '8px',
-            fontSize: '13px',
-            marginBottom: '16px',
-            textAlign: 'center'
-          }}>
-            {regMsg}
-          </div>
-        )}
 
         <form onSubmit={submit} autoComplete="off">
           {mode === 'register' ? (
-            regStep === 1 ? (
-              <>
-                <input
-                  className="input-field"
-                  placeholder="Full Name"
-                  autoComplete="new-password"
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                />
-                <input
-                  className="input-field"
-                  placeholder="Phone Number (e.g. 9904266899)"
-                  autoComplete="new-password"
-                  required
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                />
-                <input
-                  className="input-field"
-                  type="email"
-                  placeholder="Email Address"
-                  autoComplete="new-password"
-                  required
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                />
-                <input
-                  className="input-field"
-                  type="password"
-                  placeholder="Password (min 6 chars)"
-                  autoComplete="new-password"
-                  required
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                />
-                <button className="button" style={{ width: '100%', marginTop: '12px' }} disabled={loading}>
-                  {loading ? 'Sending OTP Code...' : 'Send Verification OTP'}
-                </button>
-              </>
-            ) : (
-              <>
-                <div style={{ textAlign: 'center', marginBottom: '14px' }}>
-                  <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                    Registering as <strong>{form.name}</strong> ({form.email})
-                  </span>
-                </div>
-                <input
-                  className="input-field"
-                  placeholder="Enter 6-Digit Verification OTP"
-                  required
-                  maxLength={6}
-                  value={regOtp}
-                  onChange={(e) => setRegOtp(e.target.value)}
-                  style={{ textAlign: 'center', fontSize: '20px', letterSpacing: '6px', fontWeight: 'bold' }}
-                />
-                <button className="button" style={{ width: '100%', marginTop: '12px' }} disabled={loading}>
-                  {loading ? 'Verifying & Registering...' : 'Verify OTP & Create Account'}
-                </button>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '12px', fontSize: '13px' }}>
-                  <button
-                    type="button"
-                    onClick={() => { setRegStep(1); setMessage(''); }}
-                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', textDecoration: 'underline' }}
-                  >
-                    ← Edit Registration Details
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSendRegisterOtp}
-                    disabled={loading}
-                    style={{ background: 'none', border: 'none', color: 'var(--royal-gold)', cursor: 'pointer', textDecoration: 'underline' }}
-                  >
-                    Resend OTP
-                  </button>
-                </div>
-              </>
-            )
+            <>
+              <input
+                className="input-field"
+                placeholder="Full Name"
+                autoComplete="new-password"
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+              <input
+                className="input-field"
+                placeholder="Phone Number (e.g. 9904266899)"
+                autoComplete="new-password"
+                required
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              />
+              <input
+                className="input-field"
+                type="email"
+                placeholder="Email Address"
+                autoComplete="new-password"
+                required
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+              <input
+                className="input-field"
+                type="password"
+                placeholder="Password (min 6 chars)"
+                autoComplete="new-password"
+                required
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+              />
+              <button className="button" style={{ width: '100%', marginTop: '12px' }} disabled={loading}>
+                {loading ? 'Creating Account...' : 'Create Account'}
+              </button>
+            </>
           ) : (
             <>
               <input
@@ -1173,30 +1033,7 @@ function Auth({ mode }) {
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
               />
-              <div style={{ textAlign: 'right', marginTop: '6px', marginBottom: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResetEmail(form.email || '');
-                    setResetStep(1);
-                    setResetErr('');
-                    setResetMsg('');
-                    setShowResetModal(true);
-                  }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--royal-gold)',
-                    cursor: 'pointer',
-                    fontSize: '13px',
-                    fontWeight: '500',
-                    textDecoration: 'underline'
-                  }}
-                >
-                  Forgot Password?
-                </button>
-              </div>
-              <button className="button" style={{ width: '100%', marginTop: '4px' }} disabled={loading || lockSecondsLeft > 0}>
+              <button className="button" style={{ width: '100%', marginTop: '8px' }} disabled={loading || lockSecondsLeft > 0}>
                 {lockSecondsLeft > 0
                   ? `Locked (${Math.floor(lockSecondsLeft / 60)}m ${lockSecondsLeft % 60}s)`
                   : loading
@@ -1217,113 +1054,6 @@ function Auth({ mode }) {
           )}
         </div>
       </div>
-
-
-      {/* Password Reset Modal */}
-      {showResetModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(8px)',
-          zIndex: 2000,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '20px'
-        }}>
-          <div style={{
-            background: 'var(--card-bg, #1a2232)',
-            color: 'var(--text-main, #fff)',
-            borderRadius: '20px',
-            maxWidth: '420px',
-            width: '100%',
-            padding: '28px 24px',
-            boxShadow: '0 20px 60px rgba(0, 0, 0, 0.6)',
-            position: 'relative',
-            border: '1px solid var(--royal-gold, #d4af37)'
-          }}>
-            <button
-              onClick={() => setShowResetModal(false)}
-              style={{
-                position: 'absolute',
-                top: '16px',
-                right: '16px',
-                background: 'none',
-                border: 'none',
-                fontSize: '20px',
-                cursor: 'pointer',
-                color: 'var(--text-muted)'
-              }}
-            >
-              ✕
-            </button>
-
-            <h3 style={{ color: 'var(--royal-gold, #d4af37)', marginTop: 0, marginBottom: '8px' }}>
-              🔑 Reset Password
-            </h3>
-
-            {resetErr && <div className="error" style={{ marginBottom: '12px' }}>{resetErr}</div>}
-            {resetMsg && <div style={{ background: 'rgba(46,125,50,0.2)', color: '#2e7d32', padding: '10px', borderRadius: '8px', marginBottom: '12px', fontSize: '13px' }}>{resetMsg}</div>}
-
-            {resetStep === 1 ? (
-              <form onSubmit={handleSendResetOtp}>
-                <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '14px' }}>
-                  Enter your registered email address. We will send a 6-digit OTP verification code to reset your password.
-                </p>
-                <input
-                  className="input-field"
-                  type="email"
-                  placeholder="Email Address"
-                  required
-                  value={resetEmail}
-                  onChange={(e) => setResetEmail(e.target.value)}
-                  style={{ marginBottom: '16px', width: '100%' }}
-                />
-                <button className="button" style={{ width: '100%' }} disabled={resetLoading}>
-                  {resetLoading ? 'Sending OTP...' : 'Send OTP Code'}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyResetOtp}>
-                <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '14px' }}>
-                  OTP code sent to {resetEmail}. Enter the code and your new password below.
-                </p>
-                <input
-                  className="input-field"
-                  type="text"
-                  placeholder="6-Digit OTP Code"
-                  required
-                  maxLength={6}
-                  value={resetOtp}
-                  onChange={(e) => setResetOtp(e.target.value)}
-                  style={{ marginBottom: '12px', width: '100%' }}
-                />
-                <input
-                  className="input-field"
-                  type="password"
-                  placeholder="New Password (min 6 chars)"
-                  required
-                  value={resetNewPassword}
-                  onChange={(e) => setResetNewPassword(e.target.value)}
-                  style={{ marginBottom: '16px', width: '100%' }}
-                />
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <button type="button" className="button button-outline-gold" style={{ flex: 1 }} onClick={() => setResetStep(1)}>
-                    Resend OTP
-                  </button>
-                  <button className="button" style={{ flex: 2 }} disabled={resetLoading}>
-                    {resetLoading ? 'Updating...' : 'Update Password'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -2,23 +2,17 @@ const router = require('express').Router();
 const { auth, requireRole } = require('../middleware/auth');
 const {
   register,
-  sendRegisterOtp,
   login,
   me,
   listUsers,
   createStaffUser,
   updateUserRole,
-  removeBuyers,
-  forgotPassword,
-  resetPassword
+  removeBuyers
 } = require('../controllers/authController');
 
-router.post('/send-register-otp', sendRegisterOtp);
 router.post('/register', register);
 router.post('/login', login);
 router.get('/me', auth, me);
-router.post('/forgot-password', forgotPassword);
-router.post('/reset-password', resetPassword);
 
 // Admin-only user & staff management
 router.get('/users', auth, requireRole('admin'), listUsers);
