@@ -1,6 +1,6 @@
 const nodemailer = require('nodemailer');
 
-function getTransporter() {
+function createSmtpTransporter(portOverride = null) {
   const user = (process.env.SMTP_USER || '').trim();
   const pass = (process.env.SMTP_PASS || '').replace(/\s+/g, '').trim();
 
@@ -11,13 +11,14 @@ function getTransporter() {
   const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
   const isGmail = host.toLowerCase().includes('gmail');
   const resolvedHost = isGmail ? 'smtp.gmail.com' : host;
-  const port = Number(process.env.SMTP_PORT) || (isGmail ? 465 : 587);
-  const secure = process.env.SMTP_SECURE !== undefined ? process.env.SMTP_SECURE === 'true' : (port === 465);
+  const port = portOverride || Number(process.env.SMTP_PORT) || (isGmail ? 465 : 587);
+  const secure = portOverride ? (portOverride === 465) : (process.env.SMTP_SECURE !== undefined ? process.env.SMTP_SECURE === 'true' : (port === 465));
 
   return nodemailer.createTransport({
     host: resolvedHost,
     port,
     secure,
+    family: 4, // Force IPv4 to avoid ESOCKET/ENETUNREACH on cloud containers like Render
     auth: { user, pass },
     connectionTimeout: 10000,
     greetingTimeout: 10000,
@@ -26,8 +27,48 @@ function getTransporter() {
   });
 }
 
+async function sendMailWithFallback(mailOptions) {
+  // Optional HTTPS Email API (works even when cloud hosts block SMTP ports 465/587)
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  if (resendKey) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM || 'Paan Parlour <onboarding@resend.dev>',
+        to: [mailOptions.to],
+        subject: mailOptions.subject,
+        html: mailOptions.html,
+        text: mailOptions.text
+      })
+    });
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(`Resend API error (${res.status}): ${errBody}`);
+    }
+    return await res.json();
+  }
+
+  const primaryTransporter = createSmtpTransporter();
+  try {
+    return await primaryTransporter.sendMail(mailOptions);
+  } catch (err) {
+    const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim().toLowerCase();
+    const isGmail = host.includes('gmail');
+    if (isGmail && (err.code === 'ESOCKET' || err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED')) {
+      const currentPort = Number(process.env.SMTP_PORT) || 465;
+      const altPort = currentPort === 465 ? 587 : 465;
+      const altTransporter = createSmtpTransporter(altPort);
+      return await altTransporter.sendMail(mailOptions);
+    }
+    throw err;
+  }
+}
+
 async function sendResetPasswordEmail(toEmail, otpCode) {
-  const transporter = getTransporter();
   const senderEmail = (process.env.SMTP_USER || '').trim() || 'support@paanparlour.com';
 
   const mailOptions = {
@@ -51,7 +92,7 @@ async function sendResetPasswordEmail(toEmail, otpCode) {
   };
 
   try {
-    const info = await transporter.sendMail(mailOptions);
+    const info = await sendMailWithFallback(mailOptions);
     console.log('\x1b[32m%s\x1b[0m', `📧 [EMAIL SUCCESS] Reset OTP delivered to: ${toEmail}`);
     return info;
   } catch (smtpErr) {
@@ -61,7 +102,6 @@ async function sendResetPasswordEmail(toEmail, otpCode) {
 }
 
 async function sendVerificationOtpEmail(toEmail, otpCode, name = '') {
-  const transporter = getTransporter();
   const senderEmail = (process.env.SMTP_USER || '').trim() || 'support@paanparlour.com';
   const greetingName = name ? ` ${name}` : '';
 
@@ -86,7 +126,7 @@ async function sendVerificationOtpEmail(toEmail, otpCode, name = '') {
   };
 
   try {
-    const info = await transporter.sendMail(mailOptions);
+    const info = await sendMailWithFallback(mailOptions);
     console.log('\x1b[32m%s\x1b[0m', `📧 [EMAIL SUCCESS] Registration OTP delivered to: ${toEmail}`);
     return info;
   } catch (smtpErr) {
